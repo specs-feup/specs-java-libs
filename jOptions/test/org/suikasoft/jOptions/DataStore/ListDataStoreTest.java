@@ -8,6 +8,9 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -68,6 +71,28 @@ class ListDataStoreTest {
     @Nested
     @DisplayName("Constructor and Initialization")
     class ConstructorAndInitializationTests {
+
+        @Test
+        @DisplayName("index cache should tolerate concurrent cold initialization")
+        void testConcurrentIndexCacheInitialization() throws Exception {
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            try {
+                var tasks = java.util.stream.IntStream.range(0, 200)
+                        .mapToObj(ignored -> (java.util.concurrent.Callable<String>) () -> {
+                            var store = new ListDataStore(mockStoreDefinition);
+                            store.set(stringKey, "value");
+                            return store.get(stringKey);
+                        })
+                        .toList();
+
+                for (var future : executor.invokeAll(tasks)) {
+                    assertThat(future.get()).isEqualTo("value");
+                }
+            } finally {
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+            }
+        }
 
         @Test
         @DisplayName("constructor creates empty store with given definition")

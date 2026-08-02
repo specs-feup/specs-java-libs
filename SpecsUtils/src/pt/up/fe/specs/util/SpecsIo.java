@@ -127,9 +127,8 @@ public class SpecsIo {
     final public static String DEFAULT_CHAR_SET = "UTF-8";
 
     final private static String DEFAULT_EXTENSION_SEPARATOR = ".";
-    // Records the name of the last file appended
-    // private static String lastAppeddedFileAbsolutePath = "";
-    private static String lastAppeddedFileCanonicalPath = "";
+    // Appending through several weaver instances must not interleave buffered writes to one file.
+    private static final Object APPEND_LOCK = new Object();
 
     private final static String DEFAULT_SEPARATOR = ".";
 
@@ -430,6 +429,16 @@ public class SpecsIo {
      *
      */
     private static boolean writeAppendHelper(File file, String contents, boolean append) {
+        if (!append) {
+            return writeAppendHelperUnsafe(file, contents, false);
+        }
+
+        synchronized (APPEND_LOCK) {
+            return writeAppendHelperUnsafe(file, contents, true);
+        }
+    }
+
+    private static boolean writeAppendHelperUnsafe(File file, String contents, boolean append) {
         boolean isSuccess = true;
 
         // Create folders
@@ -457,12 +466,7 @@ public class SpecsIo {
 
             // Inform about the operation
             if (append) {
-                // Check if this is the same file as the last time
-                String filePath = file.getCanonicalPath();
-                if (!filePath.equals(SpecsIo.lastAppeddedFileCanonicalPath)) {
-                    SpecsIo.lastAppeddedFileCanonicalPath = filePath;
-                    SpecsLogs.msgLib("Appending file (" + file.getCanonicalPath() + ").");
-                }
+                SpecsLogs.msgLib("Appending file (" + file.getCanonicalPath() + ").");
             } else {
                 SpecsLogs.msgLib("File written (" + file.getCanonicalPath() + ").");
             }

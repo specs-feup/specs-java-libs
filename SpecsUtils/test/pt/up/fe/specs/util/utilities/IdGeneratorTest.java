@@ -2,6 +2,13 @@ package pt.up.fe.specs.util.utilities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -129,6 +136,30 @@ class IdGeneratorTest {
             assertThat(generator.next("a")).isEqualTo("a2");
             assertThat(generator.next("b")).isEqualTo("b2");
             assertThat(generator.next("a")).isEqualTo("a3");
+        }
+
+        @Test
+        @DisplayName("should generate unique IDs when shared by parser workers")
+        void shouldGenerateUniqueIdsConcurrently() throws Exception {
+            IdGenerator generator = new IdGenerator();
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+
+            try {
+                var futures = new ArrayList<Future<String>>();
+                for (int i = 0; i < 1_600; i++) {
+                    futures.add(executor.submit(() -> generator.next("node_")));
+                }
+
+                var generatedIds = new HashSet<String>();
+                for (var future : futures) {
+                    generatedIds.add(future.get());
+                }
+
+                assertThat(generatedIds).hasSize(1_600);
+            } finally {
+                executor.shutdownNow();
+                executor.awaitTermination(1, TimeUnit.MINUTES);
+            }
         }
 
         @Test

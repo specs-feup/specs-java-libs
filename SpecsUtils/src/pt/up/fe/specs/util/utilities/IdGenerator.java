@@ -35,11 +35,13 @@ public class IdGenerator {
     }
 
     public IdGenerator(IdGenerator idGenerator) {
-        this.acc = new AccumulatorMap<>(idGenerator.acc);
-        this.id = idGenerator.id;
+        synchronized (idGenerator) {
+            this.acc = new AccumulatorMap<>(idGenerator.acc);
+            this.id = idGenerator.id;
+        }
     }
 
-    public String next(String prefix) {
+    public synchronized String next(String prefix) {
         var actualPrefix = id != null ? id + prefix : prefix;
 
         Integer suffixValue = acc.add(actualPrefix);

@@ -25,6 +25,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
@@ -89,6 +93,34 @@ public class SpecsIoTest {
             // Verify
             assertThat(appendSuccess).isTrue();
             assertThat(finalContent).isEqualTo(initialContent + appendedContent);
+        }
+
+        @Test
+        @DisplayName("append should preserve complete records when called concurrently")
+        void testConcurrentAppend(@TempDir Path tempDir) throws Exception {
+            File testFile = tempDir.resolve("concurrent_append_test.txt").toFile();
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            List<Future<Boolean>> futures = new ArrayList<>();
+
+            try {
+                for (int index = 0; index < 800; index++) {
+                    String content = "record-" + index + "\n";
+                    futures.add(executor.submit(() -> SpecsIo.append(testFile, content)));
+                }
+
+                for (var future : futures) {
+                    assertThat(future.get()).isTrue();
+                }
+            } finally {
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+            }
+
+            var records = Files.readAllLines(testFile.toPath());
+            var expectedRecords = java.util.stream.IntStream.range(0, 800)
+                    .mapToObj(index -> "record-" + index)
+                    .toList();
+            assertThat(records).containsExactlyInAnyOrderElementsOf(expectedRecords);
         }
 
         @Test

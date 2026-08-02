@@ -21,7 +21,10 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 
 import jdk.jfr.Recording;
 import jdk.jfr.consumer.RecordingFile;
@@ -278,6 +281,30 @@ public class SpecsSystemTest {
     @Nested
     @DisplayName("Threading and Concurrency")
     class ThreadingConcurrency {
+
+        @Test
+        @DisplayName("reflection caches should tolerate concurrent cold lookups")
+        void testConcurrentReflectionCacheInitialization() throws Exception {
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            try {
+                List<Callable<Void>> tasks = java.util.stream.IntStream.range(0, 200)
+                        .mapToObj(ignored -> (Callable<Void>) () -> {
+                            assertThat(SpecsSystem.getMethod(SpecsSystemTest.class, "getStaticNumber"))
+                                    .isNotNull();
+                            assertThat(SpecsSystem.getField(SpecsSystemTest.class, "STATIC_FIELD"))
+                                    .isPresent();
+                            return null;
+                        })
+                        .toList();
+
+                for (var future : executor.invokeAll(tasks)) {
+                    future.get();
+                }
+            } finally {
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+            }
+        }
 
         @Test
         @DisplayName("getDaemonThreadFactory should create daemon threads")

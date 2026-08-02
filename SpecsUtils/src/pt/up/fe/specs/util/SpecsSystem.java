@@ -63,8 +63,8 @@ public class SpecsSystem {
     private static final boolean IS_WINDOWS = System.getProperty("os.name").startsWith("Windows");
     private static final boolean IS_MAC = System.getProperty("os.name").toLowerCase().contains("mac");
 
-    private static final Map<String, Method> CACHED_METHODS = new HashMap<>();
-    private static final Map<String, Optional<Field>> CACHED_FIELDS = new HashMap<>();
+    private static final Map<String, Method> CACHED_METHODS = new ConcurrentHashMap<>();
+    private static final Map<String, Optional<Field>> CACHED_FIELDS = new ConcurrentHashMap<>();
 
     private static final String BUILD_NUMBER_ATTR = "Build-Number";
 
