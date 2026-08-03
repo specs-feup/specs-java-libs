@@ -41,8 +41,11 @@ import pt.up.fe.specs.util.logging.SpecsLogging;
  */
 public class SpecsLogs {
 
-    private final static ThreadLocal<EnumLogger<SpecsLoggerTag>> SPECS_LOGGER = ThreadLocal
-            .withInitial(() -> EnumLogger.newInstance(SpecsLoggerTag.class).addToIgnoreList(SpecsLogs.class));
+    private final static EnumLogger<SpecsLoggerTag> SPECS_LOGGER = EnumLogger
+            .newInstance(SpecsLoggerTag.class).addToIgnoreList(SpecsLogs.class);
+
+    private static final Object CONSOLE_SETUP_LOCK = new Object();
+    private static volatile boolean consoleSetupDone;
 
     private final static String SYSTEM_OUT_LOGGER = "System.out";
     private final static String SYSTEM_ERR_LOGGER = "System.err";
@@ -63,11 +66,11 @@ public class SpecsLogs {
      * @return logger for
      */
     public static Logger getLogger() {
-        return SPECS_LOGGER.get().getLogger(null);
+        return SPECS_LOGGER.getLogger(null);
     }
 
     public static EnumLogger<SpecsLoggerTag> getSpecsLogger() {
-        return SPECS_LOGGER.get();
+        return SPECS_LOGGER;
     }
 
     /**
@@ -252,18 +255,30 @@ public class SpecsLogs {
      * as well.
      */
     public static void setupConsoleOnly() {
-        // Build ConsoleHandler
-        final Handler[] handlers = new Handler[2];
-        handlers[0] = buildStdOutHandler();
-        handlers[1] = buildStdErrHandler();
+        if (consoleSetupDone) {
+            return;
+        }
 
-        setRootHandlers(handlers);
+        synchronized (CONSOLE_SETUP_LOCK) {
+            if (consoleSetupDone) {
+                return;
+            }
 
-        // Redirect System.out
-        redirectSystemOut();
+            // Build ConsoleHandler
+            final Handler[] handlers = new Handler[2];
+            handlers[0] = buildStdOutHandler();
+            handlers[1] = buildStdErrHandler();
 
-        // Redirect System.err
-        redirectSystemErr();
+            setRootHandlers(handlers);
+
+            // Redirect System.out
+            redirectSystemOut();
+
+            // Redirect System.err
+            redirectSystemErr();
+
+            consoleSetupDone = true;
+        }
     }
 
     public static Level parseLevel(String levelString) {
@@ -298,7 +313,7 @@ public class SpecsLogs {
      *
      */
     public static void warn(String msg) {
-        SPECS_LOGGER.get().warn(msg);
+        SPECS_LOGGER.warn(msg);
     }
 
     /**
@@ -339,7 +354,7 @@ public class SpecsLogs {
 
         msg = msg + catchLocation + "\n\nException message: " + causeString;
 
-        SPECS_LOGGER.get().log(Level.WARNING, null, msg, LogSourceInfo.getLogSourceInfo(Level.WARNING),
+        SPECS_LOGGER.log(Level.WARNING, null, msg, LogSourceInfo.getLogSourceInfo(Level.WARNING),
                 ourCause.getStackTrace());
     }
 
@@ -356,7 +371,7 @@ public class SpecsLogs {
     }
 
     public static void info(String msg) {
-        SPECS_LOGGER.get().info(msg);
+        SPECS_LOGGER.info(msg);
     }
 
     /**
@@ -368,7 +383,7 @@ public class SpecsLogs {
      *
      */
     public static void msgLib(String msg) {
-        SPECS_LOGGER.get().log(LogLevel.LIB, msg);
+        SPECS_LOGGER.log(LogLevel.LIB, msg);
     }
 
     /**
@@ -379,7 +394,7 @@ public class SpecsLogs {
      *
      */
     public static void msgSevere(String msg) {
-        SPECS_LOGGER.get().log(Level.SEVERE, msg);
+        SPECS_LOGGER.log(Level.SEVERE, msg);
     }
 
     /**
@@ -417,7 +432,7 @@ public class SpecsLogs {
     public static void debug(Supplier<String> string) {
         // To avoid resolving the string unnecessarily
         if (SpecsSystem.isDebug()) {
-            SPECS_LOGGER.get().debug(string.get());
+            SPECS_LOGGER.debug(string.get());
         }
     }
 

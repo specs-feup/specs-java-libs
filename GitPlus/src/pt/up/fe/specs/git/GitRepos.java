@@ -17,6 +17,8 @@ import java.io.File;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import pt.up.fe.specs.util.SpecsIo;
+
 /**
  * Utility class for managing multiple Git repositories within the JVM.
  * Provides methods to retrieve and cache repository instances by path.
@@ -33,6 +35,32 @@ public class GitRepos {
      */
     private static final Map<String, GitRepo> REPOS = new ConcurrentHashMap<>();
 
+    private final Map<String, GitRepo> sessionRepos;
+    private final File sessionRoot;
+
+    public GitRepos() {
+        this.sessionRepos = null;
+        this.sessionRoot = null;
+    }
+
+    private GitRepos(boolean sessionScoped) {
+        if (!sessionScoped) {
+            this.sessionRepos = null;
+            this.sessionRoot = null;
+            return;
+        }
+
+        this.sessionRepos = new ConcurrentHashMap<>();
+        this.sessionRoot = SpecsIo.newRandomFolder();
+    }
+
+    /**
+     * Creates a repository manager whose clones are private to one owning session.
+     */
+    public static GitRepos newSession() {
+        return new GitRepos(true);
+    }
+
     /**
      * Returns a {@link GitRepo} instance for the given repository path. If not
      * cached, creates and caches a new instance.
@@ -41,14 +69,7 @@ public class GitRepos {
      * @return the GitRepo instance
      */
     public static GitRepo getRepo(String repositoryPath) {
-        var repo = REPOS.get(repositoryPath);
-
-        if (repo == null) {
-            repo = GitRepo.newInstance(repositoryPath);
-            REPOS.put(repositoryPath, repo);
-        }
-
-        return repo;
+        return REPOS.computeIfAbsent(repositoryPath, GitRepo::newInstance);
     }
 
     /**
@@ -58,6 +79,28 @@ public class GitRepos {
      * @return the working folder as a File
      */
     public File getFolder(String repositoryPath) {
-        return getRepo(repositoryPath).getWorkFolder();
+        if (sessionRepos == null) {
+            return getRepo(repositoryPath).getWorkFolder();
+        }
+
+        return sessionRepos.computeIfAbsent(repositoryPath,
+                path -> GitRepo.newInstance(path, sessionRoot)).getWorkFolder();
+    }
+
+    /**
+     * Deletes all private clones owned by this manager. The process-wide compatibility
+     * cache is intentionally not affected.
+     */
+    public void close() {
+        if (sessionRoot == null) {
+            return;
+        }
+
+        sessionRepos.clear();
+        SpecsIo.deleteFolder(sessionRoot);
+    }
+
+    File getSessionRoot() {
+        return sessionRoot;
     }
 }

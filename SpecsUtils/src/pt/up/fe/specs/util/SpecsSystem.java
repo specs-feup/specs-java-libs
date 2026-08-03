@@ -66,6 +66,9 @@ public class SpecsSystem {
     private static final Map<String, Method> CACHED_METHODS = new ConcurrentHashMap<>();
     private static final Map<String, Optional<Field>> CACHED_FIELDS = new ConcurrentHashMap<>();
 
+    private static final Object STANDARD_INIT_LOCK = new Object();
+    private static volatile boolean standardInitDone;
+
     private static final String BUILD_NUMBER_ATTR = "Build-Number";
 
     private static final Lazy<String> WINDOWS_POWERSHELL = Lazy.newInstance(SpecsSystem::findPwsh);
@@ -390,20 +393,32 @@ public class SpecsSystem {
      * folder and applies its options.
      */
     public static void programStandardInit() {
-        // Disable security manager for Web Start
-        // System.setSecurityManager(null);
-        // Redirect output to the logger
-        SpecsLogs.setupConsoleOnly();
-        // Read the general bootstrap configuration for the application
-        SpecsProperty.applyProperties();
-        // Set the look and feel according to the system
-        SpecsSwing.setSystemLookAndFeel();
-        // Platform specific initialization
-        // PlatformUtils.programPlatformInit();
+        if (standardInitDone) {
+            return;
+        }
 
-        // Debug information.
-        SpecsLogs.debug("Current platform name: " + System.getProperty("os.name"));
-        SpecsLogs.debug("Current platform version: " + System.getProperty("os.version"));
+        synchronized (STANDARD_INIT_LOCK) {
+            if (standardInitDone) {
+                return;
+            }
+
+            // Disable security manager for Web Start
+            // System.setSecurityManager(null);
+            // Redirect output to the logger
+            SpecsLogs.setupConsoleOnly();
+            // Read the general bootstrap configuration for the application
+            SpecsProperty.applyProperties();
+            // Set the look and feel according to the system
+            SpecsSwing.setSystemLookAndFeel();
+            // Platform specific initialization
+            // PlatformUtils.programPlatformInit();
+
+            // Debug information.
+            SpecsLogs.debug("Current platform name: " + System.getProperty("os.name"));
+            SpecsLogs.debug("Current platform version: " + System.getProperty("os.version"));
+
+            standardInitDone = true;
+        }
 
     }
 

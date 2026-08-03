@@ -4,10 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -348,6 +352,29 @@ class SymjaPlusUtilsTest {
                 CompletableFuture.allOf(futures).get();
             } finally {
                 executor.shutdown();
+            }
+        }
+
+        @Test
+        @DisplayName("Should isolate constants across concurrent session-like requests")
+        void testSimplifyWithDifferentConstants_ConcurrentRequests() throws Exception {
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            List<Future<String>> futures = new ArrayList<>();
+
+            try {
+                for (int value = 0; value < 100; value++) {
+                    int expectedValue = value;
+                    futures.add(executor.submit((Callable<String>) () -> {
+                        Map<String, String> constants = Map.of("sessionValue", Integer.toString(expectedValue));
+                        return SymjaPlusUtils.simplify("sessionValue + 1", constants);
+                    }));
+                }
+
+                for (int value = 0; value < futures.size(); value++) {
+                    assertThat(futures.get(value).get()).isEqualTo(Integer.toString(value + 1));
+                }
+            } finally {
+                executor.shutdownNow();
             }
         }
 

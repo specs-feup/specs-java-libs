@@ -16,6 +16,7 @@ package pt.up.fe.specs.symja.ast;
 import java.util.List;
 
 import pt.up.fe.specs.util.SpecsCheck;
+import pt.up.fe.specs.util.SpecsLogs;
 import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.CaseNotDefinedException;
 
@@ -155,7 +156,7 @@ public class SymjaToC {
     }
 
     private static String defaultConverter(SymjaNode node) {
-        System.out.println("NOT IMPLEMENTED: " + node.getClass());
+        SpecsLogs.debug("Symja node is not implemented: " + node.getClass());
         return "<NOP>";
     }
 

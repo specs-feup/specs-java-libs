@@ -22,6 +22,7 @@ import org.matheclipse.parser.client.ast.IntegerNode;
 import org.matheclipse.parser.client.ast.SymbolNode;
 
 import pt.up.fe.specs.util.SpecsCheck;
+import pt.up.fe.specs.util.SpecsLogs;
 import pt.up.fe.specs.util.classmap.FunctionClassMap;
 
 /**
@@ -103,7 +104,7 @@ public class SymjaAst {
      * @return a generic SymjaNode
      */
     private static SymjaNode defaultConverter(ASTNode node) {
-        System.out.println("NOT IMPLEMENTED: " + node.getClass());
+        SpecsLogs.debug("Symja AST node is not implemented: " + node.getClass());
         return SymjaNode.newNode(SymjaNode.class);
     }
 

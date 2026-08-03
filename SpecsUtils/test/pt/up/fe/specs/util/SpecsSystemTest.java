@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
@@ -590,6 +591,25 @@ public class SpecsSystemTest {
         @DisplayName("programStandardInit should not throw")
         void testProgramStandardInit() {
             assertThatCode(() -> SpecsSystem.programStandardInit()).doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("programStandardInit should be idempotent across concurrent callers")
+        void testProgramStandardInitIsConcurrentAndIdempotent() throws Exception {
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            List<Future<?>> futures = new java.util.ArrayList<>();
+
+            try {
+                for (int i = 0; i < 32; i++) {
+                    futures.add(executor.submit(SpecsSystem::programStandardInit));
+                }
+
+                for (Future<?> future : futures) {
+                    future.get();
+                }
+            } finally {
+                executor.shutdownNow();
+            }
         }
     }
 }

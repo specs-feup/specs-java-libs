@@ -217,6 +217,32 @@ class GitReposTest {
         gitRepoMock.verify(() -> GitRepo.newInstance(repoPath), times(1));
     }
 
+    @Test
+    void testSessionRepositoriesUseIndependentRoots() {
+        String repoPath = "/path/to/repo";
+        GitRepo firstRepo = mock(GitRepo.class);
+        GitRepo secondRepo = mock(GitRepo.class);
+        GitRepos first = GitRepos.newSession();
+        GitRepos second = GitRepos.newSession();
+
+        gitRepoMock.when(() -> GitRepo.newInstance(repoPath, first.getSessionRoot())).thenReturn(firstRepo);
+        gitRepoMock.when(() -> GitRepo.newInstance(repoPath, second.getSessionRoot())).thenReturn(secondRepo);
+
+        File firstFolder = new File("/work/first");
+        File secondFolder = new File("/work/second");
+        when(firstRepo.getWorkFolder()).thenReturn(firstFolder);
+        when(secondRepo.getWorkFolder()).thenReturn(secondFolder);
+
+        assertThat(first.getFolder(repoPath)).isSameAs(firstFolder);
+        assertThat(second.getFolder(repoPath)).isSameAs(secondFolder);
+        assertThat(first.getSessionRoot()).isNotEqualTo(second.getSessionRoot());
+        verify(firstRepo).getWorkFolder();
+        verify(secondRepo).getWorkFolder();
+
+        first.close();
+        second.close();
+    }
+
     /**
      * Helper method to clear the internal repository cache using reflection.
      */

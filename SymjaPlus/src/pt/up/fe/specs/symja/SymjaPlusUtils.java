@@ -34,10 +34,11 @@ import pt.up.fe.specs.symja.ast.passes.ReplaceUnaryMinusTransform;
 public class SymjaPlusUtils {
 
     /**
-     * Thread-local evaluator for Symja expressions.
+     * Symja keeps mutable evaluation state in the evaluator. Keep one guarded
+     * instance instead of associating that state with a worker thread, since a
+     * Clava session may move between threads.
      */
-    private static final ThreadLocal<ExprEvaluator> EVALUATOR = ThreadLocal
-            .withInitial(() -> new ExprEvaluator(false, (short) 30));
+    private static final ExprEvaluator EVALUATOR = new ExprEvaluator(false, (short) 30);
 
     /**
      * Simplifies a mathematical expression using Symja.
@@ -50,12 +51,12 @@ public class SymjaPlusUtils {
     }
 
     /**
-     * Returns the thread-local Symja evaluator.
+     * Returns the shared, guarded Symja evaluator.
      *
      * @return the evaluator instance
      */
     private static ExprEvaluator evaluator() {
-        return EVALUATOR.get();
+        return EVALUATOR;
     }
 
     /**
@@ -70,23 +71,23 @@ public class SymjaPlusUtils {
     public static String simplify(String expression, Map<String, String> constants) {
         Objects.requireNonNull(constants, () -> "Argument 'constants' cannot be null");
 
-        // Enhanced thread safety: Clear variables before evaluation
-        var evaluator = evaluator();
-        evaluator.clearVariables();
+        synchronized (EVALUATOR) {
+            var evaluator = evaluator();
+            evaluator.clearVariables();
 
-        // Set constants in evaluator
-        for (String constantName : constants.keySet()) {
-            String constantValue = constants.get(constantName);
-            evaluator.defineVariable(constantName, evaluator.eval(constantValue));
+            try {
+                // Set constants in evaluator
+                for (String constantName : constants.keySet()) {
+                    String constantValue = constants.get(constantName);
+                    evaluator.defineVariable(constantName, evaluator.eval(constantValue));
+                }
+
+                return evaluator.eval("expand(" + expression + ")").toString();
+            } finally {
+                // Do not let a failed evaluation leak definitions into the next session.
+                evaluator.clearVariables();
+            }
         }
-
-        var output = evaluator.eval("expand(" + expression + ")").toString();
-
-        // Clear variables again after evaluation to ensure clean state for next
-        // operation
-        evaluator.clearVariables();
-
-        return output;
     }
 
     /**

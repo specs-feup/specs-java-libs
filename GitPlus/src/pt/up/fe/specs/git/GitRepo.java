@@ -39,6 +39,7 @@ public class GitRepo {
     private final String repoUrl;
     private final File repoFolder;
     private final File workFolder;
+    private final File repositoriesFolder;
 
     /**
      * Creates a new GitRepo instance with the given repository URL and options.
@@ -47,8 +48,13 @@ public class GitRepo {
      * @param options a map of options for the repository, such as commit and folder
      */
     public GitRepo(String repoUrl, Map<GitUrlOption, String> options) {
+        this(repoUrl, options, null);
+    }
+
+    GitRepo(String repoUrl, Map<GitUrlOption, String> options, File repositoriesFolder) {
         this.repoUrl = repoUrl;
         this.options = options;
+        this.repositoriesFolder = repositoriesFolder;
         this.repoFolder = createRepoFolder();
 
         try {
@@ -114,6 +120,15 @@ public class GitRepo {
         return new GitRepo(cleanRepoUrl, urlOptions);
     }
 
+    static GitRepo newInstance(String repositoryPath, File repositoriesFolder) {
+        SpecsLogs.msgInfo("Processing git url '" + repositoryPath + "'");
+
+        var cleanRepoUrl = SpecsIo.cleanUrl(repositoryPath);
+        Map<GitUrlOption, String> urlOptions = parseUrl(repositoryPath);
+
+        return new GitRepo(cleanRepoUrl, urlOptions, repositoriesFolder);
+    }
+
     /**
      * @return the options
      */
@@ -160,7 +175,9 @@ public class GitRepo {
         }
 
         // Get repo folder
-        File eclipseBuildFolder = SpecsGit.getRepositoriesFolder();
+        File eclipseBuildFolder = repositoriesFolder == null
+                ? SpecsGit.getRepositoriesFolder()
+                : repositoriesFolder;
 
         return new File(eclipseBuildFolder, repoName);
     }
