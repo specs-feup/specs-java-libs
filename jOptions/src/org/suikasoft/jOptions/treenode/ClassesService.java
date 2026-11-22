@@ -16,10 +16,10 @@ package org.suikasoft.jOptions.treenode;
 import java.lang.reflect.Constructor;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -50,7 +50,7 @@ public class ClassesService<T extends DataNode<T>> {
     public ClassesService(Class<T> baseClass, Collection<String> astNodesPackages) {
         this.baseClass = baseClass;
         this.astNodesPackages = astNodesPackages;
-        this.autoClassMap = new HashMap<>();
+        this.autoClassMap = new ConcurrentHashMap<>();
         this.warnedClasses = new HashSet<>();
         defaultClass = null;
     }
