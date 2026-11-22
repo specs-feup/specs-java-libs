@@ -13,12 +13,11 @@
 
 package pt.up.fe.specs.util.utilities;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Maps classes to other assignable classes that have been added to this
@@ -31,40 +30,30 @@ import java.util.Set;
 public class ClassMapper {
 
     private final Set<Class<?>> currentClasses;
-    private Map<Class<?>, Class<?>> cacheFound;
-    private Set<Class<?>> cacheMissing;
+    private final Map<Class<?>, Optional<Class<?>>> mappings;
 
     public ClassMapper() {
         currentClasses = new LinkedHashSet<>();
-        cacheFound = new HashMap<>();
-        cacheMissing = new HashSet<>();
+        mappings = new ConcurrentHashMap<>();
     }
 
     public ClassMapper(ClassMapper classMapper) {
-        currentClasses = new LinkedHashSet<>(classMapper.currentClasses);
-        cacheFound = new HashMap<>(classMapper.cacheFound);
-        cacheMissing = new HashSet<>(classMapper.cacheMissing);
-    }
-
-    private void emptyCache() {
-        if (!cacheFound.isEmpty()) {
-            cacheFound = new HashMap<>();
-        }
-
-        if (!cacheMissing.isEmpty()) {
-            cacheMissing = new HashSet<>();
+        synchronized (classMapper) {
+            currentClasses = new LinkedHashSet<>(classMapper.currentClasses);
+            mappings = new ConcurrentHashMap<>(classMapper.mappings);
         }
     }
 
-    public boolean add(Class<?> aClass) {
+    public synchronized boolean add(Class<?> aClass) {
         if (aClass == null) {
             throw new IllegalArgumentException("Class cannot be null");
         }
 
-        // Everytime a class is added, invalidate cache
-        emptyCache();
-
-        return currentClasses.add(aClass);
+        boolean added = currentClasses.add(aClass);
+        if (added) {
+            mappings.clear();
+        }
+        return added;
     }
 
     public Optional<Class<?>> map(Class<?> aClass) {
@@ -72,28 +61,16 @@ public class ClassMapper {
             throw new IllegalArgumentException("Class cannot be null");
         }
 
-        // Check if correct class has been calculated
-        var mapping = cacheFound.get(aClass);
-        if (mapping != null) {
-            return Optional.of(mapping);
+        var cached = mappings.get(aClass);
+        if (cached != null) {
+            return cached;
         }
 
-        // Check if class does not have a mapping
-        if (cacheMissing.contains(aClass)) {
-            return Optional.empty();
+        // Coordinate cold lookups with registration so an old result cannot
+        // be inserted after add() clears the cache.
+        synchronized (this) {
+            return mappings.computeIfAbsent(aClass, key -> Optional.ofNullable(calculateMapping(key)));
         }
-
-        // Calculate mapping of current class
-        mapping = calculateMapping(aClass);
-
-        if (mapping == null) {
-            cacheMissing.add(aClass);
-            return Optional.empty();
-        }
-
-        cacheFound.put(aClass, mapping);
-        return Optional.of(mapping);
-
     }
 
     private Class<?> calculateMapping(Class<?> aClass) {

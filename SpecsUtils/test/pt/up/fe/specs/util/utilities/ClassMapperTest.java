@@ -3,7 +3,12 @@ package pt.up.fe.specs.util.utilities;
 import static org.assertj.core.api.Assertions.*;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +55,47 @@ class ClassMapperTest {
     @BeforeEach
     void setUp() {
         classMapper = new ClassMapper();
+    }
+
+    @Test
+    void concurrentLookupsSeeRegistrationAfterCachedResultsAreInvalidated() throws Exception {
+        classMapper.add(BaseClass.class);
+        var start = new CountDownLatch(1);
+        var readersReady = new CountDownLatch(4);
+        var registered = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(4);
+
+        try {
+            var readers = new ArrayList<Future<?>>();
+            for (int i = 0; i < 4; i++) {
+                readers.add(executor.submit(() -> {
+                    start.await();
+                    assertThat(classMapper.map(DerivedClass.class)).contains(BaseClass.class);
+                    assertThat(classMapper.map(UnrelatedClass.class)).isEmpty();
+                    readersReady.countDown();
+                    while (registered.getCount() != 0) {
+                        classMapper.map(DerivedClass.class);
+                        classMapper.map(UnrelatedClass.class);
+                    }
+                    assertThat(classMapper.map(DerivedClass.class)).contains(DerivedClass.class);
+                    assertThat(classMapper.map(UnrelatedClass.class)).contains(UnrelatedClass.class);
+                    return null;
+                }));
+            }
+
+            start.countDown();
+            assertThat(readersReady.await(5, TimeUnit.SECONDS)).isTrue();
+            classMapper.add(DerivedClass.class);
+            classMapper.add(UnrelatedClass.class);
+            registered.countDown();
+
+            for (var reader : readers) {
+                reader.get(5, TimeUnit.SECONDS);
+            }
+        } finally {
+            registered.countDown();
+            executor.shutdownNow();
+        }
     }
 
     @Nested
