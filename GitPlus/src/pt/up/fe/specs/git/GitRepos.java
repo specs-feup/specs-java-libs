@@ -97,7 +97,7 @@ public class GitRepos {
         }
 
         sessionRepos.clear();
-        SpecsIo.deleteFolder(sessionRoot);
+        SpecsIo.deleteTempDirectory(sessionRoot);
     }
 
     File getSessionRoot() {
