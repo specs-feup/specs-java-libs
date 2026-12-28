@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.*;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.locks.LockSupport;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -167,6 +172,32 @@ class AStoreDefinitionTest {
             assertThat(keyMap.get("testString")).isEqualTo(testStringKey);
             assertThat(keyMap.get("testInt")).isEqualTo(testIntKey);
             assertThat(keyMap.get("testBool")).isEqualTo(testBoolKey);
+        }
+
+        @Test
+        @DisplayName("Should expose a complete key map to threads that read it at the same time")
+        void shouldExposeCompleteKeyMapToConcurrentReaders() throws Exception {
+            List<DataKey<?>> keys = IntStream.range(0, 2000)
+                    .<DataKey<?>>mapToObj(i -> KeyFactory.string("key" + i))
+                    .toList();
+            int readers = 4;
+            var barrier = new CyclicBarrier(readers);
+
+            try (var executor = Executors.newFixedThreadPool(readers)) {
+                for (int round = 0; round < 200; round++) {
+                    var definition = new TestStoreDefinition("Shared", keys);
+                    // Staggered, so that late readers arrive while an early one could still be filling the map
+                    var lookups = IntStream.range(0, readers).<Callable<Integer>>mapToObj(reader -> () -> {
+                        barrier.await();
+                        LockSupport.parkNanos(reader * 50_000L);
+                        return definition.getKeyMap().size();
+                    }).toList();
+
+                    for (var size : executor.invokeAll(lookups)) {
+                        assertThat(size.get()).isEqualTo(keys.size());
+                    }
+                }
+            }
         }
 
         @Test

@@ -15,23 +15,24 @@ package org.suikasoft.jOptions.storedefinition;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.suikasoft.jOptions.Datakey.DataKey;
 import org.suikasoft.jOptions.Interfaces.DataStore;
 
 /**
  * Abstract base class for {@link StoreDefinition} implementations.
+ * <p>
+ * Definitions are shared by every DataStore that uses them, across threads, so all state is built in the constructor.
  */
 public abstract class AStoreDefinition implements StoreDefinition {
 
     private final String appName;
     private final List<StoreSection> sections;
     private final DataStore defaultData;
-    private final Map<String, DataKey<?>> keyMap = new HashMap<>();
+    // A plain HashMap: XStream serializes definitions by reflection and has no converter for wrapped maps
+    private final Map<String, DataKey<?>> keyMap;
 
     /**
      * Creates a new store definition with the given name and options.
@@ -52,34 +53,32 @@ public abstract class AStoreDefinition implements StoreDefinition {
      * @param defaultData the default data
      */
     protected AStoreDefinition(String appName, List<StoreSection> sections, DataStore defaultData) {
-        check(sections);
         this.appName = appName;
         this.sections = new ArrayList<>(sections);
         this.defaultData = defaultData;
+        this.keyMap = buildKeyMap(sections);
     }
 
     @Override
     public Map<String, DataKey<?>> getKeyMap() {
-        if (keyMap.isEmpty()) {
-            keyMap.putAll(StoreDefinition.super.getKeyMap());
-        }
         return keyMap;
     }
 
     /**
-     * Checks if all sections have different key names.
+     * Maps every key of the given sections by name.
      *
-     * @param sections the sections to check
+     * @throws RuntimeException if two keys have the same name
      */
-    private static void check(List<StoreSection> sections) {
-        Set<String> keyNames = new HashSet<>();
+    private static Map<String, DataKey<?>> buildKeyMap(List<StoreSection> sections) {
+        Map<String, DataKey<?>> keyMap = new HashMap<>();
         for (StoreSection section : sections) {
             for (DataKey<?> key : section.getKeys()) {
-                if (!keyNames.add(key.getName())) {
+                if (keyMap.put(key.getName(), key) != null) {
                     throw new RuntimeException("Duplicate key name: '" + key.getName() + "'");
                 }
             }
         }
+        return keyMap;
     }
 
     @Override
