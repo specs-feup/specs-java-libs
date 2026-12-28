@@ -70,6 +70,28 @@ public class SpecsSystem {
 
     private static final Lazy<String> WINDOWS_POWERSHELL = Lazy.newInstance(SpecsSystem::findPwsh);
 
+    /**
+     * Starts the process of a builder, like {@link ProcessBuilder#start()}.
+     *
+     * <p>
+     * Custom {@link Process} subclasses must override {@link Process#descendants()}, which {@link #runProcess} calls
+     * and by default throws {@link UnsupportedOperationException}.
+     */
+    @FunctionalInterface
+    public interface ProcessStarter {
+        Process start(ProcessBuilder builder) throws IOException;
+    }
+
+    private static volatile ProcessStarter processStarter = ProcessBuilder::start;
+
+    /**
+     * Replaces how {@link #runProcess} starts processes, for environments that cannot launch programs, such as a
+     * browser.
+     */
+    public static void setProcessStarter(ProcessStarter starter) {
+        processStarter = Objects.requireNonNull(starter);
+    }
+
     private static boolean testIsDebug() {
 
         // Test if file debug exists in working directory
@@ -191,7 +213,7 @@ public class SpecsSystem {
 
         Process process;
         try {
-        process = builder.start();
+        process = processStarter.start(builder);
 
         } catch (IOException e) {
             throw new RuntimeException("Could not start process", e);
