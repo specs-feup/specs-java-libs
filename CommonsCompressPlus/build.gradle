@@ -19,6 +19,13 @@ dependencies {
     implementation ':SpecsUtils'
 
     implementation 'org.apache.commons:commons-compress:1.27.1'
+
+    // Decoders that commons-compress needs for .tar.zst and .tar.xz
+    runtimeOnly 'com.github.luben:zstd-jni:1.6.0-3'
+    runtimeOnly 'org.tukaani:xz:1.9'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
 }
 
 // Project sources
@@ -28,4 +35,13 @@ sourceSets {
             srcDir 'src'
         }  
     }
+    test {
+        java {
+            srcDir 'test'
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
 }

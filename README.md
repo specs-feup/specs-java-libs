@@ -68,7 +68,7 @@ The repository includes the following libraries:
 
 - **AntTasks** - Custom Ant tasks
 - **AsmParser** - Assembly parsing utilities  
-- **CommonsCompressPlus** - Extended Apache Commons Compress
+- **CommonsCompressPlus** - Extended Apache Commons Compress, with safe extraction of .zip, .tar.xz and .tar.zst
 - **CommonsLangPlus** - Extended Apache Commons Lang
 - **GearmanPlus** - Extended Gearman client
 - **GitlabPlus** - GitLab API integration
