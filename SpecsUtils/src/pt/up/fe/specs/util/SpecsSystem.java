@@ -47,6 +47,7 @@ import java.util.function.Function;
 import java.util.jar.Manifest;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Utility methods related to system tasks.
@@ -75,7 +76,7 @@ public class SpecsSystem {
      * Starts the process of a builder, like {@link ProcessBuilder#start()}.
      *
      * <p>
-     * Custom {@link Process} subclasses must override {@link Process#descendants()}, which {@link #runProcess} calls
+     * Custom {@link Process} subclasses must override {@link Process#children()}, which {@link #runProcess} calls
      * and by default throws {@link UnsupportedOperationException}.
      */
     @FunctionalInterface
@@ -333,8 +334,11 @@ public class SpecsSystem {
         // "insts"
         // linestream is closed
 
-        // Get descendants of the process
-        List<ProcessHandle> processDescendants = process.descendants().collect(Collectors.toList());
+        // Get descendants of the process. Not with process.descendants(): once the process has ended, it matches only
+        // by process ID, which Windows reuses, so it can return unrelated programs. children() also checks start times.
+        List<ProcessHandle> processDescendants = process.children()
+                .flatMap(child -> Stream.concat(Stream.of(child), child.descendants()))
+                .collect(Collectors.toList());
         SpecsLogs.debug(() -> "SpecsSystem.executeProcess: Killing process...");
         process.destroyForcibly();
         destroyDescendants(processDescendants);

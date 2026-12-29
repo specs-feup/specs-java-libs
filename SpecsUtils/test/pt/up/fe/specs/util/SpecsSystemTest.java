@@ -256,7 +256,7 @@ public class SpecsSystemTest {
         }
 
         @Override
-        public Stream<ProcessHandle> descendants() {
+        public Stream<ProcessHandle> children() {
             return Stream.empty();
         }
     }
