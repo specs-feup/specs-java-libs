@@ -39,6 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import pt.up.fe.specs.util.system.ProcessLaunchException;
 import pt.up.fe.specs.util.system.ProcessOutputAsString;
 
 /**
@@ -172,6 +173,26 @@ public class SpecsSystemTest {
 
             // Verify
             assertThat(exitCode).isEqualTo(0);
+        }
+
+        @Test
+        @EnabledOnOs({ OS.LINUX, OS.MAC })
+        @DisplayName("runProcess should name the program when it cannot be started")
+        void testRunProcessMissingProgram(@TempDir File tempDir) {
+            assertThatThrownBy(() -> SpecsSystem.runProcess(List.of("not-a-program"), tempDir, true, false))
+                    .isInstanceOf(ProcessLaunchException.class)
+                    .hasMessageContaining("not-a-program");
+        }
+
+        @Test
+        @EnabledOnOs({ OS.LINUX, OS.MAC })
+        @DisplayName("runProcess should pass arguments without shell interpretation")
+        void testRunProcessLiteralArguments(@TempDir File tempDir) {
+            ProcessOutputAsString result = SpecsSystem.runProcess(
+                    List.of("printf", "[%s]", "a b", "it's", "\"q\"", "x | y", "$HOME", "*"), tempDir, true, false);
+
+            assertThat(result.getReturnValue()).isEqualTo(0);
+            assertThat(result.getStdOut().strip()).isEqualTo("[a b][it's][\"q\"][x | y][$HOME][*]");
         }
 
         @Test

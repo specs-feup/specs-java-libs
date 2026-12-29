@@ -17,6 +17,7 @@ import pt.up.fe.specs.util.classmap.ClassSet;
 import pt.up.fe.specs.util.lazy.Lazy;
 import pt.up.fe.specs.util.properties.SpecsProperty;
 import pt.up.fe.specs.util.system.OutputType;
+import pt.up.fe.specs.util.system.ProcessLaunchException;
 import pt.up.fe.specs.util.system.ProcessOutput;
 import pt.up.fe.specs.util.system.ProcessOutputAsString;
 import pt.up.fe.specs.util.system.StreamToString;
@@ -213,10 +214,9 @@ public class SpecsSystem {
 
         Process process;
         try {
-        process = processStarter.start(builder);
-
+            process = processStarter.start(builder);
         } catch (IOException e) {
-            throw new RuntimeException("Could not start process", e);
+            throw new ProcessLaunchException(e);
         }
 
         ExecutorService stdoutThread = Executors.newSingleThreadExecutor();
@@ -599,26 +599,6 @@ public class SpecsSystem {
         }
 
     }
-
-    /**
-     * Checks if the throwable was caused by a failure to launch the process
-     * itself (e.g., command not found or not executable), as opposed to a
-     * failure after a successful launch.
-     *
-     * @param throwable
-     * @return
-     */
-    public static boolean isLaunchFailure(Throwable throwable) {
-        for (Throwable currentThrowable = throwable; currentThrowable != null; currentThrowable = currentThrowable
-                .getCause()) {
-            if (currentThrowable instanceof IOException) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
 
     /**
      * Adds a path to the java.library.path property, and flushes the path cache so
