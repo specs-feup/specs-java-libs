@@ -20,6 +20,7 @@ import org.suikasoft.jOptions.storedefinition.StoreDefinition;
 import org.suikasoft.jOptions.storedefinition.StoreDefinitionIndexes;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Implementation of DataStore that uses a List to store the data.
@@ -32,9 +33,10 @@ import java.util.*;
  */
 public class ListDataStore implements DataStore {
 
-    private static final Map<StoreDefinition, StoreDefinitionIndexes> KEY_TO_INDEXES = new HashMap<>();
+    private static final Map<StoreDefinition, StoreDefinitionIndexes> KEY_TO_INDEXES = new ConcurrentHashMap<>();
 
     private final StoreDefinition keys;
+    private final StoreDefinitionIndexes indexes;
     private final List<Object> values;
 
     private boolean strict;
@@ -46,6 +48,7 @@ public class ListDataStore implements DataStore {
      */
     public ListDataStore(StoreDefinition keys) {
         this.keys = keys;
+        this.indexes = KEY_TO_INDEXES.computeIfAbsent(keys, StoreDefinitionIndexes::new);
         this.values = new ArrayList<>(keys.getKeys().size());
 
         this.strict = false;
@@ -323,23 +326,7 @@ public class ListDataStore implements DataStore {
      * @return the index of the key name
      */
     private int toIndex(String key) {
-        StoreDefinitionIndexes indexes = getIndexes();
-
         return indexes.getIndex(key);
-    }
-
-    /**
-     * Retrieves the StoreDefinitionIndexes for the current StoreDefinition.
-     *
-     * @return the StoreDefinitionIndexes
-     */
-    private StoreDefinitionIndexes getIndexes() {
-        StoreDefinitionIndexes indexes = KEY_TO_INDEXES.get(keys);
-        if (indexes == null) {
-            indexes = new StoreDefinitionIndexes(keys);
-            KEY_TO_INDEXES.put(keys, indexes);
-        }
-        return indexes;
     }
 
     /**
