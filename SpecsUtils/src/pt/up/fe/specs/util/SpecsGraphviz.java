@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import pt.up.fe.specs.util.lazy.Lazy;
+import pt.up.fe.specs.util.system.ProcessLaunchException;
 
 /**
  * Utility methods related to Graphviz graphs.
@@ -32,8 +33,8 @@ public class SpecsGraphviz {
         try {
             var result = SpecsSystem.runProcess(Arrays.asList("dot", "-?"), false, false);
             return result.getReturnValue() == 0;
-        } catch (RuntimeException e) {
-            // The launch itself failed, e.g. Graphviz is not installed
+        } catch (ProcessLaunchException e) {
+            // Graphviz is not installed
             return false;
         }
     }
@@ -57,13 +58,7 @@ public class SpecsGraphviz {
             if (result.getReturnValue() == 0) {
                 SpecsLogs.debug(() -> "Rendered dot file '" + dotFile.getAbsolutePath() + "' as " + format);
             }
-        } catch (RuntimeException e) {
-            // Only a missing Graphviz installation is skipped; any other
-            // failure is rethrown
-            if (!SpecsSystem.isLaunchFailure(e)) {
-                throw e;
-            }
-
+        } catch (ProcessLaunchException e) {
             SpecsLogs.msgInfo("Graphviz not available, could not render dot file '" + dotFile.getAbsolutePath() + "'");
         }
     }

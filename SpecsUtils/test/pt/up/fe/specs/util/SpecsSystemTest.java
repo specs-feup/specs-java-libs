@@ -15,13 +15,17 @@ package pt.up.fe.specs.util;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadFactory;
+import java.util.stream.Stream;
 
 import jdk.jfr.Recording;
 import jdk.jfr.consumer.RecordingFile;
@@ -35,6 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import pt.up.fe.specs.util.system.ProcessLaunchException;
 import pt.up.fe.specs.util.system.ProcessOutputAsString;
 
 /**
@@ -168,6 +173,91 @@ public class SpecsSystemTest {
 
             // Verify
             assertThat(exitCode).isEqualTo(0);
+        }
+
+        @Test
+        @EnabledOnOs({ OS.LINUX, OS.MAC })
+        @DisplayName("runProcess should name the program when it cannot be started")
+        void testRunProcessMissingProgram(@TempDir File tempDir) {
+            assertThatThrownBy(() -> SpecsSystem.runProcess(List.of("not-a-program"), tempDir, true, false))
+                    .isInstanceOf(ProcessLaunchException.class)
+                    .hasMessageContaining("not-a-program");
+        }
+
+        @Test
+        @EnabledOnOs({ OS.LINUX, OS.MAC })
+        @DisplayName("runProcess should pass arguments without shell interpretation")
+        void testRunProcessLiteralArguments(@TempDir File tempDir) {
+            ProcessOutputAsString result = SpecsSystem.runProcess(
+                    List.of("printf", "[%s]", "a b", "it's", "\"q\"", "x | y", "$HOME", "*"), tempDir, true, false);
+
+            assertThat(result.getReturnValue()).isEqualTo(0);
+            assertThat(result.getStdOut().strip()).isEqualTo("[a b][it's][\"q\"][x | y][$HOME][*]");
+        }
+
+        @Test
+        @DisplayName("runProcess should use the custom process starter")
+        void testRunProcessCustomStarter(@TempDir File tempDir) {
+            SpecsSystem.setProcessStarter(builder -> new FinishedProcess(3, "fake out", "fake err"));
+            try {
+                ProcessOutputAsString result = SpecsSystem.runProcess(List.of("not-a-program"), tempDir, true, false);
+
+                assertThat(result.getReturnValue()).isEqualTo(3);
+                assertThat(result.getStdOut().lines()).containsExactly("fake out");
+                assertThat(result.getStdErr().lines()).containsExactly("fake err");
+            } finally {
+                // The starter is global state
+                SpecsSystem.setProcessStarter(ProcessBuilder::start);
+            }
+        }
+    }
+
+    /**
+     * A process that has already ended, with fixed exit code and output.
+     */
+    private static class FinishedProcess extends Process {
+        private final int exitCode;
+        private final InputStream stdout;
+        private final InputStream stderr;
+
+        FinishedProcess(int exitCode, String stdout, String stderr) {
+            this.exitCode = exitCode;
+            this.stdout = new ByteArrayInputStream(stdout.getBytes());
+            this.stderr = new ByteArrayInputStream(stderr.getBytes());
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return OutputStream.nullOutputStream();
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return stdout;
+        }
+
+        @Override
+        public InputStream getErrorStream() {
+            return stderr;
+        }
+
+        @Override
+        public int waitFor() {
+            return exitCode;
+        }
+
+        @Override
+        public int exitValue() {
+            return exitCode;
+        }
+
+        @Override
+        public void destroy() {
+        }
+
+        @Override
+        public Stream<ProcessHandle> children() {
+            return Stream.empty();
         }
     }
 

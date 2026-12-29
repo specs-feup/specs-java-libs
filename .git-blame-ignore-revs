@@ -1,0 +1,11 @@
+# Remove duplicated text from license headers
+b4dd520992bfe2b0d6348eeac7a8b4b6a80f19a9
+
+# Normalize indentation and reflow comments across eight modules
+2b0b0b876556dd9b49b7b2594ca724e18e67daba
+
+# Reindent RangeMapTest.java
+9154ab7ad79fc31308c8f793f626aa3531c5e117
+
+# Reindent AccumulatorMapL.java
+10d1dcbaa2a039e9d071d508ffc6039738752bb4

@@ -17,6 +17,7 @@ import pt.up.fe.specs.util.classmap.ClassSet;
 import pt.up.fe.specs.util.lazy.Lazy;
 import pt.up.fe.specs.util.properties.SpecsProperty;
 import pt.up.fe.specs.util.system.OutputType;
+import pt.up.fe.specs.util.system.ProcessLaunchException;
 import pt.up.fe.specs.util.system.ProcessOutput;
 import pt.up.fe.specs.util.system.ProcessOutputAsString;
 import pt.up.fe.specs.util.system.StreamToString;
@@ -46,6 +47,7 @@ import java.util.function.Function;
 import java.util.jar.Manifest;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Utility methods related to system tasks.
@@ -69,6 +71,28 @@ public class SpecsSystem {
     private static final String BUILD_NUMBER_ATTR = "Build-Number";
 
     private static final Lazy<String> WINDOWS_POWERSHELL = Lazy.newInstance(SpecsSystem::findPwsh);
+
+    /**
+     * Starts the process of a builder, like {@link ProcessBuilder#start()}.
+     *
+     * <p>
+     * Custom {@link Process} subclasses must override {@link Process#children()}, which {@link #runProcess} calls
+     * and by default throws {@link UnsupportedOperationException}.
+     */
+    @FunctionalInterface
+    public interface ProcessStarter {
+        Process start(ProcessBuilder builder) throws IOException;
+    }
+
+    private static volatile ProcessStarter processStarter = ProcessBuilder::start;
+
+    /**
+     * Replaces how {@link #runProcess} starts processes, for environments that cannot launch programs, such as a
+     * browser.
+     */
+    public static void setProcessStarter(ProcessStarter starter) {
+        processStarter = Objects.requireNonNull(starter);
+    }
 
     private static boolean testIsDebug() {
 
@@ -191,10 +215,9 @@ public class SpecsSystem {
 
         Process process;
         try {
-        process = builder.start();
-
+            process = processStarter.start(builder);
         } catch (IOException e) {
-            throw new RuntimeException("Could not start process", e);
+            throw new ProcessLaunchException(e);
         }
 
         ExecutorService stdoutThread = Executors.newSingleThreadExecutor();
@@ -311,8 +334,11 @@ public class SpecsSystem {
         // "insts"
         // linestream is closed
 
-        // Get descendants of the process
-        List<ProcessHandle> processDescendants = process.descendants().collect(Collectors.toList());
+        // Get descendants of the process. Not with process.descendants(): once the process has ended, it matches only
+        // by process ID, which Windows reuses, so it can return unrelated programs. children() also checks start times.
+        List<ProcessHandle> processDescendants = process.children()
+                .flatMap(child -> Stream.concat(Stream.of(child), child.descendants()))
+                .collect(Collectors.toList());
         SpecsLogs.debug(() -> "SpecsSystem.executeProcess: Killing process...");
         process.destroyForcibly();
         destroyDescendants(processDescendants);
@@ -577,26 +603,6 @@ public class SpecsSystem {
         }
 
     }
-
-    /**
-     * Checks if the throwable was caused by a failure to launch the process
-     * itself (e.g., command not found or not executable), as opposed to a
-     * failure after a successful launch.
-     *
-     * @param throwable
-     * @return
-     */
-    public static boolean isLaunchFailure(Throwable throwable) {
-        for (Throwable currentThrowable = throwable; currentThrowable != null; currentThrowable = currentThrowable
-                .getCause()) {
-            if (currentThrowable instanceof IOException) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
 
     /**
      * Adds a path to the java.library.path property, and flushes the path cache so
