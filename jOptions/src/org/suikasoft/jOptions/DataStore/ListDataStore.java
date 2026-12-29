@@ -36,6 +36,7 @@ public class ListDataStore implements DataStore {
     private static final Map<StoreDefinition, StoreDefinitionIndexes> KEY_TO_INDEXES = new ConcurrentHashMap<>();
 
     private final StoreDefinition keys;
+    private final StoreDefinitionIndexes indexes;
     private final List<Object> values;
 
     private boolean strict;
@@ -47,6 +48,7 @@ public class ListDataStore implements DataStore {
      */
     public ListDataStore(StoreDefinition keys) {
         this.keys = keys;
+        this.indexes = KEY_TO_INDEXES.computeIfAbsent(keys, StoreDefinitionIndexes::new);
         this.values = new ArrayList<>(keys.getKeys().size());
 
         this.strict = false;
@@ -324,18 +326,7 @@ public class ListDataStore implements DataStore {
      * @return the index of the key name
      */
     private int toIndex(String key) {
-        StoreDefinitionIndexes indexes = getIndexes();
-
         return indexes.getIndex(key);
-    }
-
-    /**
-     * Retrieves the StoreDefinitionIndexes for the current StoreDefinition.
-     *
-     * @return the StoreDefinitionIndexes
-     */
-    private StoreDefinitionIndexes getIndexes() {
-        return KEY_TO_INDEXES.computeIfAbsent(keys, StoreDefinitionIndexes::new);
     }
 
     /**
